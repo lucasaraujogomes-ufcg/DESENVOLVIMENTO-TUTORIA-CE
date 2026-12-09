@@ -1,0 +1,47 @@
+import pandas as pd
+
+def simular_netlist_automatico(df_netlist):
+    # 1. Cabeçalho do Netlist do SPICE
+    linhas_netlist = ["* Circuito Gerado pelo AITEE Tutor", ".op"]
+
+    contador_r = 1
+    contador_v = 1
+
+    # 2. Varre o seu DataFrame e converte cada linha
+    for _, row in df_netlist.iterrows():
+        tipo = str(row.get('Tipo de Elemento', '')).strip()
+        no1 = str(row.get('Nó Terminal 1', '')).strip()
+        no2 = str(row.get('Nó Terminal 2', '')).strip()
+
+        # Ignora linhas vazias ou 'NC'
+        if no1 == 'NC' or no2 == 'NC' or not no1 or not no2:
+            continue
+
+        # Padroniza nós de referência para '0' (terra)
+        if no1 in ['N001', '1', 'N0']: no1 = '0'
+        if no2 in ['N001', '1', 'N0']: no2 = '0'
+
+        # Traduz componentes (Exemplo: Tipo 6 = Fonte, Tipo 4/5 = Resistor de 1k)
+        if tipo == '6':
+            linhas_netlist.append(f"V{contador_v} {no1} {no2} 12")
+            contador_v += 1
+        elif tipo in ['4', '5']:
+            linhas_netlist.append(f"R{contador_r} {no1} {no2} 1k")
+            contador_r += 1
+
+    linhas_netlist.append(".end")
+
+    # 3. Salva no arquivo .cir
+    codigo_cir = "\n".join(linhas_netlist)
+    with open("circuito_aitee.cir", "w") as f:
+        f.write(codigo_cir)
+
+    print("--- NETLIST GERADO AUTOMATICAMENTE ---")
+    print(codigo_cir)
+    print("--------------------------------------\n")
+
+# Executa para gerar o arquivo com base na sua tabela atual
+simular_netlist_automatico(df_netlist)
+
+# 4. Roda o simulador nativamente
+!ngspice -b circuito_aitee.cir
